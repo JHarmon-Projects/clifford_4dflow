@@ -7,7 +7,7 @@ import h5py
 import matplotlib.pyplot as plt
 
 # k-space -> coil combined images -> magnitude + velocity at peak systole -> data/processed/<case>.npz
-# termianl codes ~/clifford_4dflow:  python recon.py   (this for all cases)
+# termianl codes for mac: ~/clifford_4dflow:  python recon.py   (this for all cases)
 #                              python recon.py GE_P001    (this one if you want a test case)
 
 RAW = "data/raw"
