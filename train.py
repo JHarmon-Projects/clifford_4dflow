@@ -138,7 +138,7 @@ def sample_batch(data):
     return torch.from_numpy(np.stack(xs)).to(dev), torch.from_numpy(np.stack(ys)).to(dev)
 
 
-# ---------------- plain 3D U-Net (groups A, B, C) ----------------
+# plain 3D U-Net (groups A, B, C) 
 def block(cin, cout):
     return nn.Sequential(nn.Conv3d(cin, cout, 3, padding=1), nn.BatchNorm3d(cout), nn.ReLU(),
                          nn.Conv3d(cout, cout, 3, padding=1), nn.BatchNorm3d(cout), nn.ReLU())
@@ -160,7 +160,7 @@ class UNet3D(nn.Module):
         return self.out(d1)
 
 
-# ---------------- clifford 3D U-Net (group D) ----------------
+# clifford 3D U-Net (group D) 
 def blade_sign(a, b):
     # sign from reordering e1, e2, e3 when multiplying blade a by blade b (blades as bitmasks)
     s, a = 0, a >> 1
@@ -260,7 +260,7 @@ def rotation_check(model, d):
     return dice(p1, p2)
 
 
-# ---------------- train ----------------
+# train
 train = [load(c) for c in train_cases]
 val = [load(c) for c in val_cases]
 test = [load(c) for c in test_cases]
@@ -301,7 +301,7 @@ for ep in range(1, args.epochs + 1):
     elif ep % 10 == 0:
         note(f"epoch {ep}/{args.epochs}, val dice {vd:.3f}, best so far {best:.3f}, {mins:.1f} min in")
 
-# ---------------- test with the best checkpoint ----------------
+# test with the best checkpoint
 model.load_state_dict(torch.load(f"checkpoints/{tag}.pt", map_location=dev))
 model.eval()
 rows = []
