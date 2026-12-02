@@ -16,6 +16,7 @@ import matplotlib.pyplot as plt
 # run from the project folder:  python train.py --group A
 # A = magnitude, B = magnitude + |v|, C = magnitude + vx, vy, vz (plain U-Net)
 # D = clifford U-Net with magnitude + velocity, E = clifford U-Net with magnitude only
+# F = steerable clifford U-Net with magnitude + velocity, G = steerable clifford U-Net with magnitude only
 # (A vs C changes only the input, C vs D changes only the network, E vs D is the input change inside clifford)
 parser = argparse.ArgumentParser()
 parser.add_argument("--group", default="A")
@@ -27,6 +28,7 @@ parser.add_argument("--patch", type=int, default=32)
 parser.add_argument("--seed", type=int, default=0)
 parser.add_argument("--fold", type=int, default=0)
 parser.add_argument("--nfolds", type=int, default=4)
+parser.add_argument("--width", type=int, default=0)   # 0 means the default width for that group
 parser.add_argument("--vthr", type=float, default=0.05)   # velocity set to 0 where magnitude is below this
 args = parser.parse_args()
 
@@ -88,7 +90,7 @@ def make_input(mag, vel, group):
         x = np.stack([mag, np.sqrt((vel ** 2).sum(0))])
     elif group == "C":
         x = np.concatenate([mag[None], vel])
-    elif group == "E":
+    elif group in ["E", "G"]:
         x = np.zeros((8,) + mag.shape, np.float32)
         x[0] = mag
     else:
@@ -138,7 +140,7 @@ def sample_batch(data):
     return torch.from_numpy(np.stack(xs)).to(dev), torch.from_numpy(np.stack(ys)).to(dev)
 
 
-# plain 3D U-Net (groups A, B, C) 
+# ---------------- plain 3D U-Net (groups A, B, C) ----------------
 def block(cin, cout):
     return nn.Sequential(nn.Conv3d(cin, cout, 3, padding=1), nn.BatchNorm3d(cout), nn.ReLU(),
                          nn.Conv3d(cout, cout, 3, padding=1), nn.BatchNorm3d(cout), nn.ReLU())
@@ -160,7 +162,7 @@ class UNet3D(nn.Module):
         return self.out(d1)
 
 
-# clifford 3D U-Net (group D) 
+# ---------------- clifford 3D U-Net (group D) ----------------
 def blade_sign(a, b):
     # sign from reordering e1, e2, e3 when multiplying blade a by blade b (blades as bitmasks)
     s, a = 0, a >> 1
@@ -191,6 +193,61 @@ class CliffordConv3d(nn.Module):
         return F.conv3d(x, K, bias=b8.flatten(), padding=self.k // 2)
 
 
+GRADE = [bin(i).count("1") for i in range(8)]   # grade of each blade
+
+
+class SteerableCliffordConv3d(nn.Module):
+    # clifford-steerable conv (Zhdanov et al. 2024), rewritten in pytorch from their jax code
+    # 1) kernel: at each offset x the kernel is a multivector made only from x itself, a(r) + b(r) x,
+    #    which is all an O(3) equivariant function of one vector can make (their kernel network output).
+    #    on a 3x3x3 grid r only takes 4 values, so a and b are just learned per shell (per value of r)
+    # 2) kernel head: the kernel is combined with the input by a geometric product where each
+    #    grade path gets its own learned weight (their weighted cayley table)
+    # rotating the input then rotates the output the same way, by construction
+    def __init__(self, cin, cout, k=3):
+        super().__init__()
+        self.cin, self.cout, self.k = cin, cout, k
+        g = np.stack(np.meshgrid(*[np.arange(k) - k // 2] * 3, indexing="ij"), -1).reshape(-1, 3)
+        g = g / max(k // 2, 1)
+        r2 = np.round((g ** 2).sum(1), 6)
+        shells = np.unique(r2)
+        self.register_buffer("shell_id", torch.tensor([int(np.where(shells == v)[0][0]) for v in r2]))
+        vec = np.zeros((len(g), 8), np.float32)   # offset as a vector multivector, axes 0,1,2 -> e1,e2,e3
+        vec[:, 1], vec[:, 2], vec[:, 4] = g[:, 0], g[:, 1], g[:, 2]
+        self.register_buffer("vec", torch.tensor(vec))
+        T = torch.zeros(8, 8, 8)
+        for b in range(8):
+            for a in range(8):
+                T[b, a, a ^ b] = blade_sign(b, a)
+        self.register_buffer("T", T)
+        # which (kernel grade, input grade, output grade) paths exist in the geometric product
+        paths = torch.zeros(4, 4, 4, dtype=torch.bool)
+        for b in range(8):
+            for a in range(8):
+                paths[GRADE[b], GRADE[a], GRADE[a ^ b]] = True
+        self.register_buffer("paths", paths)
+        self.register_buffer("gidx", torch.tensor(GRADE))
+        ns = len(shells)
+        self.a = nn.Parameter(torch.randn(cout, cin, ns) / np.sqrt(k ** 3))
+        self.b = nn.Parameter(torch.randn(cout, cin, ns) / np.sqrt(k ** 3))
+        self.w = nn.Parameter(torch.randn(cout, cin, int(paths.sum())) / np.sqrt(cin * 4))
+        self.bias = nn.Parameter(torch.zeros(cout))   # only on the scalar part
+
+    def forward(self, x):
+        # kernel multivector at every offset, shape (out, in, offsets, 8)
+        kern = self.b[:, :, self.shell_id, None] * self.vec[None, None]
+        kern[..., 0] = kern[..., 0] + self.a[:, :, self.shell_id]
+        # learned weight for every grade path, spread out to every blade triple
+        wg = torch.zeros(self.cout, self.cin, 4, 4, 4, device=x.device)
+        wg[:, :, self.paths] = self.w
+        wb = wg[:, :, self.gidx][:, :, :, self.gidx][:, :, :, :, self.gidx]   # (o, i, 8, 8, 8)
+        W = torch.einsum("oipk,oikml,kml->olimp", kern, wb, self.T)
+        W = W.reshape(self.cout * 8, self.cin * 8, self.k, self.k, self.k)
+        b8 = torch.zeros(self.cout, 8, device=x.device)
+        b8[:, 0] = self.bias
+        return F.conv3d(x, W, bias=b8.flatten(), padding=self.k // 2)
+
+
 def mv_act(x, c):
     # scale each multivector channel by a sigmoid of its scalar part, so the direction is kept
     B = x.shape[0]
@@ -200,20 +257,22 @@ def mv_act(x, c):
 
 
 class CliffBlock(nn.Module):
-    def __init__(self, cin, cout):
+    def __init__(self, cin, cout, conv=None):
         super().__init__()
-        self.c1, self.c2, self.cout = CliffordConv3d(cin, cout), CliffordConv3d(cout, cout), cout
+        conv = conv or CliffordConv3d
+        self.c1, self.c2, self.cout = conv(cin, cout), conv(cout, cout), cout
 
     def forward(self, x):
         return mv_act(self.c2(mv_act(self.c1(x), self.cout)), self.cout)
 
 
 class CliffordUNet3D(nn.Module):
-    def __init__(self, c=6):   # 6 multivector channels keeps the size close to the plain U-Net
+    def __init__(self, c=6, conv=None):   # 6 multivector channels keeps the plain clifford size close to the U-Net
         super().__init__()
-        self.e1, self.e2, self.b = CliffBlock(1, c), CliffBlock(c, 2 * c), CliffBlock(2 * c, 4 * c)
-        self.d2, self.d1 = CliffBlock(6 * c, 2 * c), CliffBlock(3 * c, c)
-        self.out = CliffordConv3d(c, 1, k=1)
+        conv = conv or CliffordConv3d
+        self.e1, self.e2, self.b = CliffBlock(1, c, conv), CliffBlock(c, 2 * c, conv), CliffBlock(2 * c, 4 * c, conv)
+        self.d2, self.d1 = CliffBlock(6 * c, 2 * c, conv), CliffBlock(3 * c, c, conv)
+        self.out = conv(c, 1, k=1)
 
     def forward(self, x):
         e1 = self.e1(x)
@@ -260,14 +319,20 @@ def rotation_check(model, d):
     return dice(p1, p2)
 
 
-# train
+# ---------------- train ----------------
 train = [load(c) for c in train_cases]
 val = [load(c) for c in val_cases]
 test = [load(c) for c in test_cases]
 note(f"loaded {len(train)} train, {len(val)} val, {len(test)} test cases")
 
 cin = {"A": 1, "B": 2, "C": 4}
-model = (CliffordUNet3D() if args.group in ["D", "E"] else UNet3D(cin[args.group])).to(dev)
+if args.group in ["D", "E"]:
+    model = CliffordUNet3D(c=args.width or 6)
+elif args.group in ["F", "G"]:
+    model = CliffordUNet3D(c=args.width or 16, conv=SteerableCliffordConv3d)
+else:
+    model = UNet3D(cin[args.group])
+model = model.to(dev)
 nparams = sum(p.numel() for p in model.parameters())
 note(f"model built, {nparams} trainable parameters")
 opt = torch.optim.Adam(model.parameters(), lr=args.lr)
@@ -301,7 +366,7 @@ for ep in range(1, args.epochs + 1):
     elif ep % 10 == 0:
         note(f"epoch {ep}/{args.epochs}, val dice {vd:.3f}, best so far {best:.3f}, {mins:.1f} min in")
 
-# test with the best checkpoint
+# ---------------- test with the best checkpoint ----------------
 model.load_state_dict(torch.load(f"checkpoints/{tag}.pt", map_location=dev))
 model.eval()
 rows = []
