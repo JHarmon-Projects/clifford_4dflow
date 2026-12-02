@@ -2,7 +2,7 @@ import glob
 import numpy as np
 
 # pools every test case from every finished fold, one line per group
-for g in "ABCDE":
+for g in "ABCDEFG":
     rows = []
     for f in sorted(glob.glob(f"results/group{g}_fold*_seed*.csv")):
         for line in open(f):
