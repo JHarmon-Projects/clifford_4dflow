@@ -7,8 +7,10 @@ import h5py
 import matplotlib.pyplot as plt
 
 # k-space -> coil combined images -> magnitude + velocity at peak systole -> data/processed/<case>.npz
-# termianl codes for mac: ~/clifford_4dflow:  python recon.py   (this for all cases)
-#                              python recon.py GE_P001    (this one if you want a test case)
+# on the mac:  python recon.py            (all cases)
+#              python recon.py GE_P001    (one test case)
+# peak systole is now picked WITHOUT the mask (the old way leaked the label into the input)
+# the old mask-based frame is still saved, only so we can say how often the two agree
 
 RAW = "data/raw"
 OUT = "data/processed"
@@ -29,14 +31,13 @@ def load_complex(path, key, t=None):
 
 
 def k2i(k):
-    # same centered, which is the same orthonormal ifft as the challenge's utils
+    # centered orthonormal ifft, same as the challenge utils
     ax = (-3, -2, -1)
     return np.fft.fftshift(np.fft.ifftn(np.fft.ifftshift(k, axes=ax), axes=ax, norm="ortho"), axes=ax)
 
 
 def velocity_axes(p, shape):
-    # FOV / resolution gives the matrix size for each spatial label.
-    # in these files FOV and spatial_order are listed (FE, PE, SPE), the reverse of the array (SPE, PE, FE)
+    # FOV and spatial_order are listed (FE, PE, SPE), backwards from the array (SPE, PE, FE)
     labels = p["spatial_order"].split(";")
     fov = [float(x) for x in p["FOV"].split(";")]
     res = [float(x) for x in p["resolution"].split(";")]
@@ -47,7 +48,7 @@ def velocity_axes(p, shape):
         if n != shape[ax]:
             print("  WARNING size mismatch for", lab, n, "vs array", shape[ax])
         lab_axis[lab] = ax
-    # match each velocity encode to the array axis with the same letters, flip sign if written the other way
+    # match each velocity encode to the axis with the same letters, flip the sign if its written backwards
     out = []
     for e in p["venc_order"].split(";"):
         for lab, ax in lab_axis.items():
@@ -69,6 +70,7 @@ def recon_case(name):
     denom = np.sum(np.abs(S) ** 2, axis=0) + 1e-8
 
     best = None
+    mask_scores = []
     for t in range(nt):
         k = load_complex(os.path.join(case_dir, "kdata_full.mat"), "kdata_full", t)  # (4, coils, SPE, PE, FE)
         img = np.sum(k2i(k) * np.conj(S)[None], axis=1) / denom                      # (4, SPE, PE, FE)
@@ -77,18 +79,28 @@ def recon_case(name):
             phase_v = np.angle(img[v + 1] * np.conj(img[0]))
             ax, sign = vaxes[v]
             vel[ax] = sign * phase_v / np.pi * venc[v]
-        speed = np.sqrt((vel ** 2).sum(0))[mask].mean()
-        if best is None or speed > best[0]:
-            best = (speed, t, np.abs(img).mean(0), vel)
-        print(f"  {name} frame {t}: mean speed in mask {speed:.1f} cm/s")
+        mag = np.abs(img).mean(0)
+        speed = np.sqrt((vel ** 2).sum(0))
 
-    speed, t, mag, vel = best
+        # no mask: look at voxels with real signal (skips the phase noise in air)
+        # and take the speed of the fastest 1%, which is basically the aorta at systole
+        body = mag > 0.1 * np.percentile(mag, 99)
+        score = np.percentile(speed[body], 99)
+        mask_scores.append(speed[mask].mean())   # old way, just to compare
+        if best is None or score > best[0]:
+            best = (score, t, mag, vel)
+        print(f"  {name} frame {t}: top 1% speed {score:.1f} cm/s, mean speed in mask {mask_scores[-1]:.1f}")
+
+    score, t, mag, vel = best
+    t_old = int(np.argmax(mask_scores))
     mag = mag / np.percentile(mag, 99)
     np.savez_compressed(os.path.join(OUT, name + ".npz"), mag=mag.astype(np.float32), vel=vel,
-                        mask=mask, frame=t, venc=np.array(venc))
-    print(f"{name}: peak systole frame {t}, saved")
+                        mask=mask, frame=t, frame_mask=t_old, venc=np.array(venc))
+    print(f"{name}: peak systole frame {t} (mask-based way picked {t_old}), saved")
+    with open(os.path.join(OUT, "frames.csv"), "a") as f:
+        f.write(f"{name},{t},{t_old},{nt}\n")
 
-    # quick check figure, slice through the thin direction with the most aorta to see if things are good
+    # quick check figure, slice with the most aorta
     z = mask.sum(axis=(1, 2)).argmax()
     sp = np.sqrt((vel ** 2).sum(0))
     fig, ax = plt.subplots(1, 2, figsize=(9, 4))
@@ -104,5 +116,7 @@ def recon_case(name):
 
 
 cases = sys.argv[1:] if len(sys.argv) > 1 else sorted(os.path.basename(c) for c in glob.glob(RAW + "/*"))
+with open(os.path.join(OUT, "frames.csv"), "w") as f:
+    f.write("case,frame_new,frame_mask,n_frames\n")
 for c in cases:
     recon_case(c)
