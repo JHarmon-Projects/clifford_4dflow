@@ -495,7 +495,7 @@ if not args.eval_only:
         plt.savefig(f"figures/pred_{tag}.png", dpi=150, bbox_inches="tight")
     note(f"finished, mean test dice {np.nanmean([r[1] for r in rows]):.3f}, total {(time.time() - t0) / 60:.1f} min")
 
-# extra test set, like toms unrolled recons. only this folds test patients so the model never saw them.
+# extra test set, (i.e. like for your thing tom unrolled recons)  only this folds test patients so the model never saw them.
 # files need the same keys as data/processed (mag, vel, mask, venc) and the same frame
 if args.test_dir:
     names = [c for c in test_cases if os.path.exists(f"{args.test_dir}/{c}.npz")]
