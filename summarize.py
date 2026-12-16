@@ -6,7 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-# pools evey finihsed run. each case is aeraged over sdeeds first, then mean +- SD over cases
+# pools every finished run. each case is averaged over seeds first, then mean +- SD over cases
 # GE = the 10 GE cases (the philips case gets left out there)
 
 
