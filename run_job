@@ -1,0 +1,41 @@
+#!/bin/bash
+#SBATCH -A ee5561
+#SBATCH -p msigpu
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=16G
+#SBATCH --time=02:00:00
+#SBATCH --export=ALL
+#SBATCH -o logs/slurm_%j.txt
+
+# runs one line of jobs.txt.
+# if the line has its own --fold it just runs that, otherwise it runs folds 0 to 3 one after another
+
+export LD_LIBRARY_PATH=~/.local/lib/python3.8/site-packages/nvidia/nvjitlink/lib:$LD_LIBRARY_PATH
+opts="$*"
+echo "job $SLURM_JOB_ID on $(hostname), python is $(which python), options: $opts"
+
+if echo "$opts" | grep -q -- "--fold"; then
+  folds="given"
+else
+  folds="0 1 2 3"
+fi
+
+for f in $folds; do
+  if [ "$f" = "given" ]; then
+    a="$opts"
+  else
+    a="$opts --fold $f"
+  fi
+
+  # log file name, like run_group_F_noaug_fold_0.txt
+  name=$(echo $a | tr -d '-' | tr ' ' '_')
+
+  echo "[$(date +%H:%M:%S)] starting $a" >> logs/progress.txt
+  python -u train.py $a > logs/run_$name.txt 2>&1
+  if [ $? -eq 0 ]; then
+    echo "[$(date +%H:%M:%S)] done $a" >> logs/progress.txt
+  else
+    echo "[$(date +%H:%M:%S)] FAILED $a, see logs/run_$name.txt" >> logs/progress.txt
+  fi
+done
