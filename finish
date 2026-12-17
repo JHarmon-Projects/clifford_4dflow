@@ -1,0 +1,35 @@
+#!/bin/bash
+# runs after all the training jobs end (finished or crashed).
+# 1) if toms converted recons are in data/recon_R10, segments them with the trained C, H and F models
+# 2) makes the summary and emails it with the two plots
+
+export LD_LIBRARY_PATH=~/.local/lib/python3.8/site-packages/nvidia/nvjitlink/lib:$LD_LIBRARY_PATH
+
+if [ -d data/recon_R10 ]; then
+  for g in C H F; do
+    for f in 0 1 2 3; do
+      if [ -f checkpoints/group${g}_fold${f}_seed0.pt ]; then
+        python -u train.py --group $g --fold $f --eval_only --test_dir data/recon_R10 >> logs/recon_eval.txt 2>&1
+      fi
+    done
+  done
+fi
+
+python summarize.py > results/summary.txt 2>&1
+
+# email body: the summary, toms recon checks if there are any, and any runs that crashed
+cat results/summary.txt > results/email.txt
+echo "" >> results/email.txt
+if [ -f data/recon_R10/checks.csv ]; then
+  echo "recon checks (vs fully sampled, same frame):" >> results/email.txt
+  cat data/recon_R10/checks.csv >> results/email.txt
+  echo "" >> results/email.txt
+fi
+echo "runs that crashed (check these logs):" >> results/email.txt
+grep -l Traceback logs/run_*.txt >> results/email.txt
+
+att="-a results/summary.txt"
+if [ -f figures/rotation_test.png ]; then att="$att -a figures/rotation_test.png"; fi
+if [ -f figures/data_efficiency.png ]; then att="$att -a figures/data_efficiency.png"; fi
+
+mail -s "Clifford final runs done" $att harmo330@umn.edu < results/email.txt
