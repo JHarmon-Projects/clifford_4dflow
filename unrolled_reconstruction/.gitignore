@@ -1,0 +1,15 @@
+# Python environments and cache
+.venv*/
+__pycache__/
+
+# Editor settings
+.vscode/
+
+# Patient data (download separately, see README)
+P0*/
+Full Final Project Data/
+*.mat
+
+# Large generated outputs
+reconstructions/
+*.npy
