@@ -208,6 +208,7 @@ model.train()
 
 # Training Block
 with keep.running():
+    training_start = time.time()
     for epoch in range(n_epochs):
         print('Beginning Training...')
         print('--------------------')
@@ -280,11 +281,16 @@ with keep.running():
         # Helpful idea from AI to save the best model from each epoch in case we want to just use the model rather than being forced to retrain the model
         if validation_error < best_validation_error:
             best_validation_error = validation_error
-            torch.save(model.state_dict(), 'best_model.pt')
+            torch.save(model.state_dict(), f'best_model_{usrate}x.pt')
             print("Best model saved...")
 
 # Plot training and validation loss data 
 if n_epochs > 0:
+    total_seconds = time.time() - training_start
+    hours, rest = divmod(total_seconds, 3600)
+    minutes = rest / 60
+    print(f"Total training time: {int(hours)} h {minutes:.1f} min "
+          f"({total_seconds / n_epochs / 60:.1f} min per epoch on average)")
     del val_patient
 
     print('Training for all epochs complete!')
@@ -299,14 +305,14 @@ if n_epochs > 0:
     for ax in axes:
         ax.set_xlabel('Epoch'); ax.grid(True)
     plt.tight_layout()
-    plt.savefig('training_curves.png', dpi=150)
+    plt.savefig(f'training_curves(R={usrate}x).png', dpi=150)
     plt.show()
 
 ############################################################
 # Test Model on Test Patient
 ############################################################
 # Load best model
-model.load_state_dict(torch.load('best_model.pt', map_location = device))
+model.load_state_dict(torch.load(f'best_model_{usrate}x.pt', map_location = device))
 
 # Load test patient and evaluate
 print('Beginning testing...')
@@ -381,7 +387,7 @@ for i in range(3):
     fig.colorbar(im, ax=ax, fraction=0.046)
 
 plt.tight_layout(rect=[0, 0, 1, 0.95])
-plt.savefig('reconstruction_results.png', dpi=150, bbox_inches='tight')
+plt.savefig(f'reconstruction_results(R={usrate}x).png', dpi=150, bbox_inches='tight')
 plt.show()
 
 # Ground truth vs reconstruction with the segmentation mask outlined
@@ -425,7 +431,7 @@ axes[1, 1].set_ylabel("FE")
 fig.colorbar(im, ax=axes[1, 1], fraction=0.046)
 
 plt.tight_layout(rect=[0, 0, 1, 0.95])
-plt.savefig('ground_truth_vs_recon_segmented.png', dpi=150, bbox_inches='tight')
+plt.savefig(f'ground_truth_vs_recon_segmented(R={usrate}x).png', dpi=150, bbox_inches='tight')
 plt.show()
 
 # Create GIF to show magnitude images throughout cardiac cycle (probably more accurate to say systole, since that is when the aorta expels blood but)
@@ -456,7 +462,7 @@ def update(t):
     return img_gt, img_recon
 
 anim = FuncAnimation(fig, update, frames=NT, interval=25) # Average heart beat about 1 s, systole (portion that blood is ejected through aorta) is about a 1/3 of that, so with 14 frames, timing between frames is ~25 ms
-anim.save('cardiac_cycle.gif', writer=PillowWriter(fps=5))
+anim.save(f'cardiac_cycle(R={usrate}x).gif', writer=PillowWriter(fps=5))
 plt.close()
 print("Saved cardiac_cycle.gif")
 
@@ -498,9 +504,17 @@ recon_psnr = 20 * np.log10(mag_gt.max() / recon_rmse)
 zf_psnr = 20 * np.log10(mag_gt.max() / zf_rmse)
 
 # SSIM (averaged across all time framces)
-recon_ssim = np.mean([structural_similarity(mag_gt[t], mag_recon[t], data_range=mag_gt[t].max() - mag_gt[t].min()) for t in range(mag_gt.shape[0])])
-zf_ssim = np.mean([structural_similarity(mag_gt[t], mag_zf[t], data_range=mag_gt[t].max() - mag_gt[t].min()) for t in range(mag_gt.shape[0])])
+recon_ssim = np.mean([structural_similarity(mag_gt[0,t], mag_recon[0,t], data_range=mag_gt[0,t].max() - mag_gt[0,t].min()) for t in range(mag_gt.shape[1])])
+zf_ssim = np.mean([structural_similarity(mag_gt[0,t], mag_zf[0,t], data_range=mag_gt[0,t].max() - mag_gt[0,t].min()) for t in range(mag_gt.shape[1])])
 
 # Report values
 print(f"Zero-filled:    PSNR = {zf_psnr:.2f} dB, SSIM = {zf_ssim:.3f}")
 print(f"Unrolled Recon: PSNR = {recon_psnr:.2f} dB, SSIM = {recon_ssim:.3f}")
+
+unet_params  = sum(p.numel() for p in model.Network.parameters())          # U-Net only
+total_params = sum(p.numel() for p in model.parameters())                  # whole unrolled network
+trainable    = sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+print(f"U-Net parameters:       {unet_params:,}")
+print(f"Total parameters:       {total_params:,}")
+print(f"Trainable parameters:   {trainable:,}")

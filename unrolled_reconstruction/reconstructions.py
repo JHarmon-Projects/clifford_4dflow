@@ -11,10 +11,10 @@ from BorrowedScripts.ktgaussian import fun_mask_gen_2d
 ############################################################
 # Settings
 ############################################################
-model_name  = 'best_model.pt'           # Model from train.py
 output      = 'reconstructions'         # Name of folder for reconstructions to be stored in
 NT = 14                                 # Manual input about minimum number of time frames that all patients share
 usrate = 10                             # Undersampling factor
+model_name  = f'best_model_{usrate}x.pt'# Model from train.py
 gaussian_weight = 5                     # Divisor for sigma_x, sigma_y used in mask generation
 default_VENC = [150, 150, 150]          # Default VENC values to use in case parameters cannot be loaded in
 patients = ['P001','P002','P003',
