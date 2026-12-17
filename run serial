@@ -1,0 +1,17 @@
+#!/bin/bash
+# backup if sbatch doesnt work. runs a jobs file top to bottom inside this jupyter session, then emails.
+# start it so it keeps going after the browser closes:
+#   nohup bash run_serial.sh > logs/serial.txt 2>&1 &
+# or split the list across two sessions (one list each):
+#   nohup bash run_serial.sh jobs_a.txt > logs/serial_a.txt 2>&1 &
+
+jobfile=${1:-jobs.txt}
+mkdir -p logs results checkpoints figures
+
+while read -r line; do
+  if [ -z "$line" ]; then continue; fi
+  if [ "${line:0:1}" = "#" ]; then continue; fi
+  bash run_job.sh $line < /dev/null
+done < $jobfile
+
+bash finish.sh
