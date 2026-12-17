@@ -1,6 +1,6 @@
 # EE5561 Image Processing Final Project: Reconstruction Section
 
-By Thomas Mercer (merce122@umn.edu)
+Written by Thomas Mercer (merce122@umn.edu)
 
 ## Credit
 
@@ -14,8 +14,8 @@ As this was a rather ambitious idea for me (as a hardware-focused PhD student wi
 
 ## Requirements
 
-- Use Python 3.12 or 3.13. The dataset provides `.mat` files that need `h5py`, and the newest Python versions (e.g. 3.15) did not yet have ready-made `h5py`/`scikit-image` packages, so `pip` tried to compile them and failed.
-- Packages: `numpy pandas h5py scipy torch matplotlib tqdm scikit-image wakepy`
+- Python 3.12 or 3.13. The dataset provides `.mat` files that need `h5py`, and the newest Python versions (e.g. 3.15) did not yet have ready-made `h5py`/`scikit-image` packages, so `pip` tried to compile them and failed.
+- Packages: `numpy pandas h5py scipy torch matplotlib tqdm scikit-image`
 - An NVIDIA CUDA-capable GPU is very helpful (training on a CPU is extremely slow).
 
 ## Instructions
@@ -56,13 +56,14 @@ Once libraries are installed, you can simply run
 python train.py
 ```
 
+
 to train the network and see reconstruction comparisons to the ground truth images (i.e. full k-space), or
 
 ```powershell
 python reconstructions.py
 ```
 
-if you want to reconstruct all of the images (provided in the dataset) for segmentation purposes. `reconstructions.py` uses the saved `best_model.pt`, so its `NT`, `usrate` and `gaussian_weight` must match the settings the model was trained with.
+if you want to reconstruct all of the images (provided in the dataset) for segmentation purposes. `reconstructions.py` uses the saved `best_model.pt`, so its `NT`, `usrate` and `gaussian_weight` must match the settings the model was trained with. The `P0.._recon.npy` files that are output have shape [4, NT, SPE, PE, FE], where the first element is organized as 0 - magnitude, 1 - Flow, Direction RL(right-left), 2 - Flow, Direction AP (Anterior-Posterior), 3 - Flow, Direction HF (Head-Foot). NT, SPE determines the time frame and slice, respectively, that is shown. 
 
 When a folder picker opens, choose the folder that **contains the patient folders** (P001, P002, ...), not a single patient's folder.
 
