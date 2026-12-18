@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 ############################################################
 # Settings
 ############################################################
-file  = 'reconstructions/P003_recon.npy'
+file  = 'reconstructions/P008_recon.npy'
 t     = 13          # Time frame
 z     = 13          # SPE slice
 VENC  = 150         # Velocity colour limit (cm/s)

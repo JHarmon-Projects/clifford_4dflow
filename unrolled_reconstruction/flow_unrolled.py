@@ -37,7 +37,7 @@ class DC_CG_Batched(DC_CG):
             mu_val = self.SoftPlus_func(mu_val)
 
         # Convert all frames to complex at once, basically just manually doing the frame function for all time frames
-        NT       = zf.shape[1] // 2
+        NT      = zf.shape[1] // 2
         zf_real = zf[:, :NT]
         zf_imag = zf[:, NT:]
         zf_complex = torch.complex(zf_real, zf_imag)

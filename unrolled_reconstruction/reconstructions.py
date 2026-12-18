@@ -11,9 +11,15 @@ from BorrowedScripts.ktgaussian import fun_mask_gen_2d
 ############################################################
 # Settings
 ############################################################
+
+######################################################################
+# Only one to really change is the undersampling factor (usrate)
+usrate = 20     # [5, 10, 20], changing this will load in the corresponding model (best_model_{usrate}x.pt)
+######################################################################
+
 output      = 'reconstructions'         # Name of folder for reconstructions to be stored in
-NT = 14                                 # Manual input about minimum number of time frames that all patients share
-usrate = 10                             # Undersampling factor
+NT = 14                                 # Manual input about maximum number of time frames that all patients share
+output      = f'reconstructions_{usrate}x'         # Name of folder for reconstructions to be stored in
 model_name  = f'best_model_{usrate}x.pt'# Model from train.py
 gaussian_weight = 5                     # Divisor for sigma_x, sigma_y used in mask generation
 default_VENC = [150, 150, 150]          # Default VENC values to use in case parameters cannot be loaded in

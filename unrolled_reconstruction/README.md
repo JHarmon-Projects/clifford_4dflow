@@ -42,7 +42,7 @@ In VS Code (if other text editor, I don't know how those work so these instructi
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install numpy pandas h5py scipy torch matplotlib tqdm scikit-image
+pip install numpy pandas h5py scipy torch matplotlib tqdm scikit-image wakepy
 ```
 
 - If PowerShell says running scripts is disabled, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and activate again.
@@ -56,14 +56,34 @@ Once libraries are installed, you can simply run
 python train.py
 ```
 
-
 to train the network and see reconstruction comparisons to the ground truth images (i.e. full k-space), or
 
 ```powershell
 python reconstructions.py
 ```
 
-if you want to reconstruct all of the images (provided in the dataset) for segmentation purposes. `reconstructions.py` uses the saved `best_model.pt`, so its `NT`, `usrate` and `gaussian_weight` must match the settings the model was trained with. The `P0.._recon.npy` files that are output have shape [4, NT, SPE, PE, FE], where the first element is organized as 0 - magnitude, 1 - Flow, Direction RL(right-left), 2 - Flow, Direction AP (Anterior-Posterior), 3 - Flow, Direction HF (Head-Foot). NT, SPE determines the time frame and slice, respectively, that is shown. 
+if you want to reconstruct all of the images (provided in the dataset) for segmentation purposes. `reconstructions.py` uses the saved `best_model.pt`, so its `NT`, `usrate` and `gaussian_weight` must match the settings the model was trained with. The `P0.._recon.npy` files that are output have shape [4, NT, SPE, PE, FE], where the first element is organized as 0 - magnitude, 1 - Flow, Direction RL(right-left), 2 - Flow, Direction AP (Anterior-Posterior), 3 - Flow, Direction HF (Head-Foot). NT, SPE determines the time frame, slice that is shown.
+
+To then plot those reconstructions for individual patients, run
+
+```powershell
+python plot_recons.py
+```
+
+and if you'd instead like to see all the outputs of the training section for one patient, you can run the demo with 
+
+```powershell
+python recon_demo.py
+```
+
+Note that simply changing the `usrate` at the top of any of aforementioned scripts to [5, 10, 20] will load in the saved model for that acceleration rate (for `train.py` this requires requires `n_epochs = 0`) and outputs will be created for that acceleration rate. If values other than [5, 10, 20] are desired to be explored, run `train.py` with a new `usrate` and then run the other scripts with that `usrate` after `best_model_{usrate}x.pt` is saved, ensuring that the `usrate` is updated in the other scripts. 
+
+Time Estimates
+├── train.py -------------------> ~ 1h for 5 epochs
+├── reconstructions.py ---------> ~ 10 min
+├── plot_recons.py -------------> ~ 1 min
+└── recon_demo.py --------------> ~ <5 min
+
 
 When a folder picker opens, choose the folder that **contains the patient folders** (P001, P002, ...), not a single patient's folder.
 

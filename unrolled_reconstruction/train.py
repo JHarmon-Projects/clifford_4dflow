@@ -23,10 +23,10 @@ val_patients   = ['P009']
 test_patients  = ['P010']
 
 # Parameters
-NT = 14                             # Manual input about minimum number of time frames that all patients share
-usrate = 10                         # Undersampling factor
+NT = 14                             # Manual input about maximum number of time frames that all patients share
+usrate = 20                         # Undersampling factor (can be anything in train.py but to match the existing models, use 5, 10, or 20)
 learning_rate = 1e-3                # Learning Rate of model
-n_epochs = 0                        # Number of Training Epochs (Set to 0 if you just want to use the saved best_model)
+n_epochs = 5                        # Number of Training Epochs (Set to 0 if you just want to use the saved best_model_{usrate}x.pt model and not train the model)
 split_size = 4                      # Number of slices to train on at once...range that my GPU could handle (GeForce RTX 5060) was 1-4. The higher the number, the faster the training is but more GPU memory intensive and less weight updates so compensate by increasing learning rate
 default_VENC = [150, 150, 150]      # Default VENC values to use in case parameters cannot be loaded in
 default_VOrder = [1, 2, 3]          # Default VOrder to use in case parameters cannot be loaded in
