@@ -40,13 +40,15 @@ P0__ (P001 to P011)
 In VS Code (if other text editor, I don't know how those work so these instructions may not work), open the folder that contains all scripts/data. In a new terminal, run:
 
 ```powershell
+cd unrolled_reconstruction # just to make sure
+py install 3.12
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install numpy pandas h5py scipy torch matplotlib tqdm scikit-image wakepy
+pip install numpy pandas h5py scipy matplotlib tqdm scikit-image wakepy
 ```
 
 - If PowerShell says running scripts is disabled, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and activate again.
-- **GPU:** on Windows, `pip install torch` installs a CPU-only version. For an NVIDIA GPU, install `torch` with the command from https://pytorch.org/get-started/locally/ instead.
+- **GPU:** on Windows, `pip install torch` installs a CPU-only version. For an NVIDIA GPU, install `torch` with the command from https://pytorch.org/get-started/locally/ instead. For my NVIDIA GeForce RTX 5060, the terminal command is: `pip install torch --index-url https://download.pytorch.org/whl/cu128`
 
 ### 3. Run
 
