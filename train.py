@@ -159,12 +159,6 @@ def load(name, folder=PROC):
     low = mag < args.vthr
     vel[:, low] = 0
 
-    # warn if the threshold is eating a lot of the aorta
-    aorta_lost = (low & (mask > 0)).sum()
-    aorta_total = max(mask.sum(), 1)
-    if aorta_lost / aorta_total > 0.05:
-        print(f"  WARNING {name}: {100 * aorta_lost / aorta_total:.0f}% of aorta voxels are below the velocity threshold")
-
     # voxel size, for hd95 in mm
     f = open(f"data/raw/{name}/params.csv")
     params = next(csv.DictReader(f))
@@ -706,9 +700,6 @@ if not args.eval_only:
             loss.backward()
             opt.step()
             total_loss = total_loss + loss.item()
-
-            if ep == 1 and step == 0:
-                note(f"first training step ok ({time.time() - t0:.1f} s in)")
 
         # validation dice on the whole validation volume
         model.eval()
