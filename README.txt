@@ -9,7 +9,7 @@ The code has two parts.
 1. Segmentation (project folder). Reconstructs the fully sampled k-space into magnitude and velocity
    volumes, then trains and tests the plain U-Nets, the plain Clifford U-Nets and the Clifford-steerable
    U-Nets with 4-fold cross validation, plus the rotation, data efficiency and reconstruction tests.
-   The data is not included here, see DATA below.
+   The data is not included here, see Data below.
 
 2. Unrolled reconstruction (unrolled_reconstruction folder). Trains the unrolled ADMM network that
    reconstructs images from 5x, 10x and 20x undersampled k-space. It has its own README.md with its
@@ -129,7 +129,7 @@ Prints the main table (Dice and HD95 for all cases and for the GE cases only, pl
 paired Wilcoxon tests between groups, the rotation test, the data efficiency results, the
 reconstruction test and the relaxed steerable symmetry breaking size, and saves
 figures/rotation_test.png, figures/data_efficiency.png and figures/recon_dice.png.
-Our own output is in results.
+Our own output is in summary.txt (also inside results.zip).
 
 
 Step 5. Segment the unrolled reconstructions
@@ -145,18 +145,19 @@ Step 5. Segment the unrolled reconstructions
    peak frame is past the 14 reconstructed frames are skipped, which leaves 6 GE cases.
 3. Test the trained seed 0 models on them (the last section of jobs.txt). Each case is scored by the
    fold model that never trained on it, for example
-      python train.py --group C --fold 0 --eval_only --test_dir data/recon_5x
+       python train.py --group C --fold 0 --eval_only --test_dir data/recon_5x
    and then run
-      python summarize.py
+       python summarize.py
 
 
 Trained weights and quick demo
-The Google Drive link to the trained weights for every run is in our report.
-Download the checkpoints folder into the project folder. Then, after Step 1, this runs inference with a
-saved model on its fold's test cases without retraining (writes results/processed_<run>.csv)
+The trained weights for every run (finalCheckpoints.tgz) are on Google Drive at
+    https://drive.google.com/file/d/1kCzIAwXVPcCHTYmFhMXx7PTbaNr95lQB/view?usp=sharing
+Put it in the project folder and unpack it with
+    tar -xzf finalCheckpoints.tgz
+which makes the checkpoints folder. Then, after Step 1, this runs inference with a saved model on its
+fold's test cases without retraining (writes results/processed_<run>.csv)
     python train.py --group F --fold 0 --eval_only --test_dir data/processed
-
-https://drive.google.com/file/d/1kCzIAwXVPcCHTYmFhMXx7PTbaNr95lQB/view?usp=drive_link
 
 
 Files
@@ -168,7 +169,9 @@ Files
    run_all.sh          runs a jobs file one line at a time, then summarizes
    requirements.txt    packages the code needs
    requirements_msi_full.txt   full pip freeze of the MSI training environment (record only)
-   results/            our per case results (csv), rotation results and results/summary.txt
-   logs/               training loss and validation Dice for every epoch of every run
-   figures/            our summary figures and one prediction figure per run
+   results.zip         our per case results (csv) and rotation results
+   logs.zip            training loss and validation Dice for every epoch of every run
+   figures.zip         our summary figures and one prediction figure per run
+   summary.txt         our summarize.py output (also inside results.zip)
    unrolled_reconstruction/   the reconstruction network (see its README.md)
+
