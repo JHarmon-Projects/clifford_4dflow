@@ -372,8 +372,6 @@ class UNet3D(nn.Module):
 
 
 # ---------------- clifford layers ----------------
-# NOTE: the math lines in the two conv layers below are the same as the intermediate report version,
-# which passed the 10^-7 equivariance check on MSI. i only added comments here, didnt change them.
 
 def blade_sign(a, b):
     # sign you get from reordering e1, e2, e3 when multiplying blade a by blade b
