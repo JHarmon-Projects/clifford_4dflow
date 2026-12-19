@@ -5,20 +5,22 @@ import glob
 import numpy as np
 import h5py
 
-# turns toms unrolled recons (reconstructions/P0xx_recon.npy) into the same npz format as data/processed,
-# at the same peak systole frame, so our trained models can segment them
-# run from the project folder:  python convert_recon.py path/to/reconstructions
-# toms files are [4 encodings, 14 frames, SPE, PE, FE], coil combined but not divided by sum |S|^2 like ours
+# turns unrolled recons into the same npz format as data/processed. Uses the same peak systole frame,
+# so our trained models can segment them
+# run from the project folder:   python convert_recon.py <folder with P0xx_recon.npy> <output name>
+#   like:  python convert_recon.py recon_5x_raw/reconstructions_5x recon_5x     ->  data/recon_5x/
+# works for both of toms formats, all [4, 14 frames, SPE, PE, FE]:
+#   complex  = the 4 coil combined encodings (his first files)
+#   float32  = channel 0 magnitude, channels 1-3 velocity in cm/s (his newer files). these are already on the
+#              image axes, with the first one flipped, so our velocity = (-ch1, ch2, ch3). found by checking each
+#              channel against our fully sampled velocity inside the aorta (corr about -0.99, +0.99, +0.99 at 5x)
 
-if len(sys.argv) > 1:
-    TOM = sys.argv[1]
-else:
-    TOM = "reconstructions"
-OUT = "data/recon_R10"
+TOM = sys.argv[1]
+OUT = "data/" + sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
 
 # our case name -> toms name, for the ones that dont match by the number at the end.
-# toms P001-P010 look like our GE cases, and his P011 (which he didnt reconstruct) looks like our philips case
+# toms P001-P010 are our GE cases, his P011 (which he didnt reconstruct) is our philips case
 name_map = {"Philips_P005": "P011"}
 
 
@@ -71,26 +73,35 @@ for f in sorted(glob.glob("data/processed/*.npz")):
         print(f"{case}: size {img.shape[1:]} doesnt match ours {d['mask'].shape}, skipped")
         continue
 
-    # divide by sum |S|^2 so the magnitude is weighted the same way as ours (the phase doesnt change)
+    # sum |S|^2, so the magnitude is weighted the same way as ours (phase and velocity dont change)
     h = h5py.File(f"data/raw/{case}/coilmap.mat", "r")
     S = h["coilmap"][()]
     h.close()
     S = S["real"] + 1j * S["imag"]
-    img = img / (np.sum(np.abs(S) ** 2, axis=0) + 1e-8)
+    denom = np.sum(np.abs(S) ** 2, axis=0) + 1e-8
 
-    # velocity the same way as recon.py
     p = read_params(f"data/raw/{case}")
     venc = []
     for x in p["VENC"].split(";"):
         venc.append(float(x))
-    vel = np.zeros((3,) + d["mask"].shape, np.float32)
     axes = velocity_axes(p)
-    for v in range(3):
-        ax, sign = axes[v]
-        phase = np.angle(img[v + 1] * np.conj(img[0]))
-        vel[ax] = sign * phase / np.pi * venc[v]
 
-    mag = np.abs(img).mean(0)
+    vel = np.zeros((3,) + d["mask"].shape, np.float32)
+    if np.iscomplexobj(img):
+        # his first files: velocity from the phase of each encoding, then onto the image axes like recon.py
+        img = img / denom
+        mag = np.abs(img).mean(0)
+        for v in range(3):
+            phase = np.angle(img[v + 1] * np.conj(img[0]))
+            ax, sign = axes[v]
+            vel[ax] = sign * phase / np.pi * venc[v]
+    else:
+        # his newer files: velocity already on the image axes, first one flipped
+        mag = img[0] / denom
+        vel[0] = -img[1]
+        vel[1] = img[2]
+        vel[2] = img[3]
+
     mag = mag / np.percentile(mag, 99)
 
     # toms ffts shift a little differently, which can move odd sized axes by one voxel.
@@ -109,18 +120,22 @@ for f in sorted(glob.glob("data/processed/*.npz")):
     mag = np.roll(mag, (best_s0, best_s1), axis=(0, 1))
     vel = np.roll(vel, (best_s0, best_s1), axis=(1, 2))
 
-    # how close the recon is to the fully sampled data at this frame, inside the aorta (cm/s)
+    # checks against the fully sampled data at this frame, inside the aorta.
+    # each velocity part should line up with ours (corr well above 0), if not the channel order is off
     m = d["mask"] > 0
     vel_err = np.abs(vel - d["vel"])[:, m].mean()
+    vcorr = []
+    for k in range(3):
+        vcorr.append(np.corrcoef(vel[k][m], d["vel"][k][m])[0, 1])
 
     np.savez_compressed(f"{OUT}/{case}.npz", mag=mag.astype(np.float32), vel=vel, mask=d["mask"],
                         frame=t, venc=d["venc"])
     print(f"{case} (tom {tom}): frame {t}, shift ({best_s0},{best_s1}), magnitude corr {best_r:.3f}, "
-          f"velocity error in aorta {vel_err:.1f} cm/s")
-    rows.append(f"{case},{tom},{t},{best_s0},{best_s1},{best_r:.4f},{vel_err:.2f}")
+          f"velocity error in aorta {vel_err:.1f} cm/s, velocity corr in aorta {vcorr[0]:.2f} {vcorr[1]:.2f} {vcorr[2]:.2f}")
+    rows.append(f"{case},{tom},{t},{best_s0},{best_s1},{best_r:.4f},{vel_err:.2f},{vcorr[0]:.3f},{vcorr[1]:.3f},{vcorr[2]:.3f}")
 
 f = open(f"{OUT}/checks.csv", "w")
-f.write("case,tom_name,frame,shift0,shift1,mag_corr,vel_err_cm_s\n")
+f.write("case,tom_name,frame,shift0,shift1,mag_corr,vel_err_cm_s,vcorr0,vcorr1,vcorr2\n")
 f.write("\n".join(rows) + "\n")
 f.close()
-print(f"saved {len(rows)} cases to {OUT}. a magnitude corr well below ~0.9 probably means the wrong patient got matched")
+print(f"saved {len(rows)} cases to {OUT}. magnitude corr well below ~0.9 or a velocity corr near 0 or negative means something is off")
