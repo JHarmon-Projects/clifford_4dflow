@@ -8,7 +8,7 @@ import h5py
 # so our trained models can segment them
 # run from the project folder:   python convert_recon.py <folder with P0xx_recon.npy> <output name>
 #   like:  python convert_recon.py recon_5x_raw/reconstructions_5x recon_5x     ->  data/recon_5x/
-# toms files are float32 [4, 14 frames, SPE, PE, FE], channel 0 magnitude and channels 1-3 velocity in cm/s.
+# the unrolled reconstruction outputs are float32 [4, 14 frames, SPE, PE, FE], channel 0 magnitude and channels 1-3 velocity in cm/s.
 # the velocity is already on the image axes with the first one flipped, so our velocity = (-ch1, ch2, ch3).
 # found by checking each channel against our fully sampled velocity inside the aorta (corr about -0.99, +0.99, +0.99)
 
