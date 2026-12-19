@@ -1,5 +1,4 @@
 # every run in our report, one per line (train.py options). lines without --fold run all 4 folds.
-# run them all with   bash run_all.sh jobs.txt
 
 # 1) main groups with the mask-free peak frame, plus the matched U-Nets (H, I)
 --group A
@@ -62,8 +61,8 @@
 --group C --width 28
 --group H --width 28
 
-# 9) segment toms 5x, 10x and 20x reconstructions with the trained seed 0 models
-#    (needs data/recon_5x etc from convert_recon.py, and the runs above finished first)
+# 9) segment the 5x, 10x and 20x unrolled reconstructions with the trained seed 0 models
+#    (these use data/recon_5x etc from convert_recon.py and the trained models from the runs above)
 --group C --eval_only --test_dir data/recon_5x
 --group H --eval_only --test_dir data/recon_5x
 --group F --eval_only --test_dir data/recon_5x
