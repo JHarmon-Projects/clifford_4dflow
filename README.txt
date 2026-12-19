@@ -156,6 +156,8 @@ Download the checkpoints folder into the project folder. Then, after Step 1, thi
 saved model on its fold's test cases without retraining (writes results/processed_<run>.csv)
     python train.py --group F --fold 0 --eval_only --test_dir data/processed
 
+https://drive.google.com/file/d/1kCzIAwXVPcCHTYmFhMXx7PTbaNr95lQB/view?usp=drive_link
+
 
 Files
     recon.py            k-space to magnitude and velocity volumes at peak systole
