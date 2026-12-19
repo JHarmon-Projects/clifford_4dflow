@@ -1,0 +1,81 @@
+# every run in our report, one per line (train.py options). lines without --fold run all 4 folds.
+# run them all with   bash run_all.sh jobs.txt
+
+# 1) main groups with the mask-free peak frame, plus the matched U-Nets (H, I)
+--group A
+--group B
+--group C
+--group D
+--group E
+--group H
+--group I
+--group F --fold 0
+--group F --fold 1
+--group F --fold 2
+--group F --fold 3
+
+# 2) no augmentation, for the unseen angle test
+--group C --noaug
+--group H --noaug
+--group F --noaug --fold 0
+--group F --noaug --fold 1
+--group F --noaug --fold 2
+--group F --noaug --fold 3
+
+# 3) fewer training patients (data efficiency)
+--group C --ntrain 2
+--group C --ntrain 4
+--group H --ntrain 2
+--group H --ntrain 4
+--group F --ntrain 2 --fold 0
+--group F --ntrain 2 --fold 1
+--group F --ntrain 2 --fold 2
+--group F --ntrain 2 --fold 3
+
+# 4) clifford nets with the multivector normalization
+--group D --norm
+--group F --norm --fold 0
+--group F --norm --fold 1
+--group F --norm --fold 2
+--group F --norm --fold 3
+
+# 5) steerable net with magnitude only
+--group G --fold 0
+--group G --fold 1
+--group G --fold 2
+--group G --fold 3
+
+# 6) two more seeds for C and H
+--group C --seed 1
+--group C --seed 2
+--group H --seed 1
+--group H --seed 2
+
+# 7) soft symmetry penalty on the matched U-Net, no augmentation
+--group H --noaug --lam 0.1
+--group H --noaug --lam 1
+
+# 8) relaxed steerable net (small learned non-symmetric part on each kernel)
+--group F --relax 1
+
+# 8b) U-Nets widened to about the same size as the relaxed steerable net (about 1.08M parameters)
+--group C --width 28
+--group H --width 28
+
+# 9) segment toms 5x, 10x and 20x reconstructions with the trained seed 0 models
+#    (needs data/recon_5x etc from convert_recon.py, and the runs above finished first)
+--group C --eval_only --test_dir data/recon_5x
+--group H --eval_only --test_dir data/recon_5x
+--group F --eval_only --test_dir data/recon_5x
+--group D --norm --eval_only --test_dir data/recon_5x
+--group F --relax 1 --eval_only --test_dir data/recon_5x
+--group C --eval_only --test_dir data/recon_10x
+--group H --eval_only --test_dir data/recon_10x
+--group F --eval_only --test_dir data/recon_10x
+--group D --norm --eval_only --test_dir data/recon_10x
+--group F --relax 1 --eval_only --test_dir data/recon_10x
+--group C --eval_only --test_dir data/recon_20x
+--group H --eval_only --test_dir data/recon_20x
+--group F --eval_only --test_dir data/recon_20x
+--group D --norm --eval_only --test_dir data/recon_20x
+--group F --relax 1 --eval_only --test_dir data/recon_20x
