@@ -145,9 +145,9 @@ Step 5. Segment the unrolled reconstructions
    peak frame is past the 14 reconstructed frames are skipped, which leaves 6 GE cases.
 3. Test the trained seed 0 models on them (the last section of jobs.txt). Each case is scored by the
    fold model that never trained on it, for example
-       python train.py --group C --fold 0 --eval_only --test_dir data/recon_5x
+      python train.py --group C --fold 0 --eval_only --test_dir data/recon_5x
    and then run
-       python summarize.py
+      python summarize.py
 
 
 Trained weights and quick demo
@@ -160,15 +160,18 @@ https://drive.google.com/file/d/1kCzIAwXVPcCHTYmFhMXx7PTbaNr95lQB/view?usp=drive
 
 
 Files
-    recon.py            k-space to magnitude and velocity volumes at peak systole
-    train.py            data loading, augmentation, all networks, training, testing, rotation test
-    summarize.py        tables, statistics and figures from all finished runs
-    convert_recon.py    converts the unrolled reconstructions into our input format
-    jobs.txt            every run in our report, one per line
-    run_all.sh          runs a jobs file one line at a time, then summarizes
-    requirements.txt    packages the code needs
-    requirements_msi_full.txt   full pip freeze of the MSI training environment (record only)
-    results/            our per case results (csv), rotation results and results/summary.txt
-    logs/               training loss and validation Dice for every epoch of every run
-    figures/            our summary figures and one prediction figure per run
-    unrolled_reconstruction/   the reconstruction network (see its README.md)
+   recon.py            k-space to magnitude and velocity volumes at peak systole
+   train.py            data loading, augmentation, all networks, training, testing, rotation test
+   summarize.py        tables, statistics and figures from all finished runs
+   convert_recon.py    converts the unrolled reconstructions into our input format
+   jobs.txt            every run in our report, one per line
+   run_all.sh          runs a jobs file one line at a time, then summarizes
+   requirements.txt    packages the code needs
+   requirements_msi_full.txt   full pip freeze of the MSI training environment (record only)
+   results/            our per case results (csv), rotation results and results/summary.txt
+   logs/               training loss and validation Dice for every epoch of every run
+   figures/            our summary figures and one prediction figure per run
+   unrolled_reconstruction/   the reconstruction network (see its README.md)
+   results.zip         our per case results (csv) and rotation results, summary in results/summary.txt
+   logs.zip            training loss and validation Dice for every epoch of every run
+   figures.zip         our summary figures and one prediction figure per run
