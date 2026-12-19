@@ -91,7 +91,7 @@ def recon_case(name):
     mask_scores = []
 
     for t in range(nt):
-        # one time frame at a time so it fits in laptop memory
+        # one time frame at a time so it fits in laptop memory so we can conserve comptue
         k = load_complex(os.path.join(case_dir, "kdata_full.mat"), "kdata_full", t)   # (4, coils, SPE, PE, FE)
         img = np.sum(k2i(k) * np.conj(S)[None], axis=1) / denom                       # (4, SPE, PE, FE)
 
