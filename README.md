@@ -3,14 +3,13 @@ Clifford Steerable CNNs for Aortic Segmentation in 4D Flow MRI
 Thomas Mercer (merce122@umn.edu), James Harmon (harmo330@umn.edu)
 
 
-OVERVIEW
---------
+Overview
 The code has two parts.
 
 1. Segmentation (project folder). Reconstructs the fully sampled k-space into magnitude and velocity
    volumes, then trains and tests the plain U-Nets, the plain Clifford U-Nets and the Clifford-steerable
    U-Nets with 4-fold cross validation, plus the rotation, data efficiency and reconstruction tests.
-   The data (data folder) is not included in this zip, see DATA below.
+   The data is not included here, see DATA below.
 
 2. Unrolled reconstruction (unrolled_reconstruction folder). Trains the unrolled ADMM network that
    reconstructs images from 5x, 10x and 20x undersampled k-space. It has its own README.md with its
@@ -20,9 +19,8 @@ All scripts use relative paths, so run every command from the project folder (or
 unrolled_reconstruction for part 2).
 
 
-DATA
-----
-We use the CMRx4DFlow2026 training set (aorta cases), download part ChallengeData-R1R2-part-000 from
+Data
+We use the CMRx4DFlow2026 training set (aorta cases), which is part ChallengeData-R1R2-part-000 on
 the challenge Synapse page. The data is not included here because of the challenge data use terms.
 Put each case in its own folder like this
 
@@ -34,8 +32,7 @@ Put each case in its own folder like this
 We used 11 cases, GE_P001 to GE_P010 and Philips_P005.
 
 
-ENVIRONMENT
------------
+Environment
 Preprocessing (recon.py, convert_recon.py) was run on a laptop CPU with
     Python 3.9.12, h5py 3.6.0, numpy 1.22.4, scipy 1.7.3, matplotlib 3.5.1
 
@@ -48,14 +45,13 @@ The full package list from the MSI environment (pip freeze) is in requirements_m
 record. It has local build paths in it, so dont install from that one.
 summarize.py only needs numpy, scipy and matplotlib, so it also runs on a laptop.
 
-MSI note. With the cuda/12.0 module, PyTorch 2.4.1 sometimes woudl fail with a libnvJitLink import error. Run
-this once in each new terminal before running anything
+MSI note. With the cuda/12.0 module, PyTorch 2.4.1 sometimes failed with a libnvJitLink import error.
+If you get it, run this once in each new terminal before running anything
     export LD_LIBRARY_PATH=~/.local/lib/python3.8/site-packages/nvidia/nvjitlink/lib:$LD_LIBRARY_PATH
-(our batch scripts did this automatically so you should be good to run without it, it was just a fix in case you encountered the same issues as we did)
+(our batch scripts did this automatically, so it is only needed if you hit the same error)
 
 
-STEP 1. RECONSTRUCT THE INPUTS  (a few minutes per case on a laptop)
---------------------------------------------------------------------
+Step 1. Reconstruct the inputs (a few minutes per case on a laptop)
     python recon.py              (all cases)
     python recon.py GE_P001      (one case)
 
@@ -65,8 +61,7 @@ highest 99th percentile speed among voxels with real signal. frames.csv also lis
 mask-based method picked, for comparison. Quick check figures go in figures/recon_<case>.png.
 
 
-STEP 2. TRAIN AND TEST ONE GROUP ON ONE FOLD
---------------------------------------------
+Step 2. Train and test one group on one fold
     python train.py --group F --fold 0
 
 Groups
@@ -96,9 +91,9 @@ Options
     --eval_only       skip training and load the saved checkpoint
     --test_dir DIR    also test on the cases in DIR (same file format as data/processed)
 
-Settings shared by every run. 32x32x32 patches (2/3 centered on the aorta), batch size 4,
-100 epochs of 50 steps, Adam with learning rate 1e-3, Dice + cross entropy loss, best epoch picked
-by validation Dice.
+Every run uses 32x32x32 patches (2/3 centered on the aorta), batch size 4, 100 epochs of 50 steps,
+Adam with learning rate 1e-3 and Dice + cross entropy loss, and keeps the epoch with the best
+validation Dice.
 
 Outputs (named by group, options, fold and seed, so runs never overwrite each other)
     checkpoints/<run>.pt          best model weights
@@ -112,8 +107,7 @@ Approximate time per fold (we got either a V100 or an A100, so times vary). Plai
 relaxed steerable about 7 minutes on an A100.
 
 
-STEP 3. RUN ALL THE EXPERIMENTS
--------------------------------
+Step 3. Run all the experiments
 jobs.txt lists every run in our report (one line of train.py options per run, lines without --fold run
 all 4 folds). The last section of it segments the unrolled reconstructions, so do Step 5 parts 1 and 2
 first, or delete those lines. Run the whole list one line at a time with
@@ -128,8 +122,7 @@ out extra seeds and the 4 patient runs for group F because of compute limits. To
 to 15 GPU hours, most of it the steerable runs.
 
 
-STEP 4. SUMMARIZE
------------------
+Step 4. Summarize
     python summarize.py
 
 Prints the main table (Dice and HD95 for all cases and for the GE cases only, plus the Philips case),
@@ -139,8 +132,7 @@ figures/rotation_test.png, figures/data_efficiency.png and figures/recon_dice.pn
 Our own output is in results/summary.txt.
 
 
-STEP 5. SEGMENT THE UNROLLED RECONSTRUCTIONS
---------------------------------------------
+Step 5. Segment the unrolled reconstructions
 1. Run the reconstruction network for each acceleration rate (see unrolled_reconstruction/README.md).
    It writes P0xx_recon.npy files, float32 [4, 14 frames, SPE, PE, FE] with channel 0 the magnitude
    and channels 1 to 3 the velocity in cm/s. Its P001 to P010 are our GE_P001 to GE_P010.
@@ -154,20 +146,18 @@ STEP 5. SEGMENT THE UNROLLED RECONSTRUCTIONS
 3. Test the trained seed 0 models on them (the last section of jobs.txt). Each case is scored by the
    fold model that never trained on it, for example
        python train.py --group C --fold 0 --eval_only --test_dir data/recon_5x
-   then   python summarize.py
+   and then run
+       python summarize.py
 
 
-TRAINED WEIGHTS AND QUICK DEMO
-------------------------------
-Trained weights for every run are here
-    (I am going to add this after I go abck to the center
+Trained weights and quick demo
+The Google Drive link to the trained weights for every run is in our report.
 Download the checkpoints folder into the project folder. Then, after Step 1, this runs inference with a
 saved model on its fold's test cases without retraining (writes results/processed_<run>.csv)
     python train.py --group F --fold 0 --eval_only --test_dir data/processed
 
 
-FILES
------
+Files
     recon.py            k-space to magnitude and velocity volumes at peak systole
     train.py            data loading, augmentation, all networks, training, testing, rotation test
     summarize.py        tables, statistics and figures from all finished runs
