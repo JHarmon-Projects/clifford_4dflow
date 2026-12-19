@@ -8,7 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # k-space -> coil combined images -> magnitude + velocity at peak systole -> data/processed/<case>.npz
-# peak systole is picked Without the mask (the mask-based way used before leaked the label into the input)
+# peak systole is picked without the mask (the mask-based way used before leaked the label into the input)
 # the old mask-based frame is still saved, only so we can say how often the two agree
 
 RAW = "data/raw"
@@ -91,7 +91,7 @@ def recon_case(name):
     mask_scores = []
 
     for t in range(nt):
-        # one time frame at a time so it fits in laptop memory so we can conserve comptue
+        # one time frame at a time so it fits in laptop memory
         k = load_complex(os.path.join(case_dir, "kdata_full.mat"), "kdata_full", t)   # (4, coils, SPE, PE, FE)
         img = np.sum(k2i(k) * np.conj(S)[None], axis=1) / denom                       # (4, SPE, PE, FE)
 
