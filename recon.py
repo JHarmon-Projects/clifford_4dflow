@@ -48,23 +48,12 @@ def k2i(k):
     return img
 
 
-def velocity_axes(p, shape):
-    # FOV and spatial_order are listed (FE, PE, SPE), backwards from the array (SPE, PE, FE)
+def velocity_axes(p):
+    # spatial_order is listed (FE, PE, SPE), backwards from the array (SPE, PE, FE)
     labels = p["spatial_order"].split(";")
-    fov = []
-    for x in p["FOV"].split(";"):
-        fov.append(float(x))
-    res = []
-    for x in p["resolution"].split(";"):
-        res.append(float(x))
-
     lab_axis = {}
     for i in range(len(labels)):
-        ax = 2 - i
-        n = round(fov[i] / res[i])
-        if n != shape[ax]:
-            print("  WARNING size mismatch for", labels[i], n, "vs array", shape[ax])
-        lab_axis[labels[i]] = ax
+        lab_axis[labels[i]] = 2 - i
 
     # match each velocity encode to the axis with the same letters, flip the sign if its written backwards
     out = []
@@ -95,7 +84,7 @@ def recon_case(name):
     nt = h["kdata_full"].shape[1]
     h.close()
 
-    vaxes = velocity_axes(p, mask.shape)
+    vaxes = velocity_axes(p)
     denom = np.sum(np.abs(S) ** 2, axis=0) + 1e-8
 
     best_score = None
