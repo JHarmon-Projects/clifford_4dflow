@@ -8,10 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # k-space -> coil combined images -> magnitude + velocity at peak systole -> data/processed/<case>.npz
-# run from the project folder:
-#   python recon.py            (all cases)
-#   python recon.py GE_P001    (one case)
-# peak systole is picked WITHOUT the mask (the old way leaked the label into the input)
+# peak systole is picked WITHOUT the mask (the mask-based way used before leaked the label into the input)
 # the old mask-based frame is still saved, only so we can say how often the two agree
 
 RAW = "data/raw"
