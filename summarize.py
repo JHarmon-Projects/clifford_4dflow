@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # goes through every finished run and prints the tables for the report
-# each case gets averaged over seeds first, then its mean +- SD over cases
+# each case gets averaged over seeds first, then its mean +/- SD over cases
 # GE = the 10 GE cases only (the philips case is left out there)
 
 
@@ -59,10 +59,10 @@ def per_case(runs, setting, col, ge_only=True):
     return out
 
 
-# ---------------- main table ----------------
+# teh main table
 res = read_runs("results/group*.csv", r"results/group(.+)_fold\d+_seed(\d+)\.csv")
 
-# parameter count and training minutes, from the first line of each results file
+# parameter count and training minutes, from the first line of each results file to later be used for computational efficacy
 info = {}
 for path in glob.glob("results/group*.csv"):
     m = re.match(r"results/group(.+)_fold\d+_seed\d+\.csv", path)
@@ -117,7 +117,7 @@ for s in sorted(res):
     print(line)
 
 
-# ---------------- paired tests on the GE cases ----------------
+# paired tests on the GE cases
 pairs = [("A", "C", "velocity in, plain U-Net"),
          ("I", "H", "velocity in, matched U-Net"),
          ("E", "D", "velocity in, plain clifford"),
@@ -153,7 +153,7 @@ for a, b, why in pairs:
     db = per_case(res, b, 0)
     common = sorted(set(da) & set(db))
     if len(common) < 5:
-        continue   # skip if one of them isnt done yet
+        continue   # skip a pair if either group is missing runs, since the wilcoxon test needs at least 5 shared patients
     diff = []
     for c in common:
         diff.append(db[c] - da[c])
@@ -165,7 +165,7 @@ for a, b, why in pairs:
     print(f"{a:>10s} -> {b:10s} {why:38s} diff {diff.mean():+.3f}  wins {(diff > 0).sum()}/{len(diff)}  p {p:.3f}")
 
 
-# ---------------- rotated test volumes ----------------
+#  rotated test volumes 
 rot = read_runs("results/rot_group*.csv", r"results/rot_group(.+)_fold\d+_seed(\d+)\.csv")
 print("\nROTATION TEST, mean GE dice at each in-plane angle")
 curves = {}
@@ -211,7 +211,7 @@ plt.grid(alpha=0.3)
 plt.savefig("figures/rotation_test.png", dpi=150, bbox_inches="tight")
 
 
-# ---------------- fewer training patients ----------------
+# fewer training patients
 print("\nDATA EFFICIENCY, mean GE dice vs training patients (all = 7 to 8)")
 plt.figure(figsize=(5, 4))
 for base in ["C", "H", "F"]:
@@ -232,19 +232,19 @@ plt.grid(alpha=0.3)
 plt.savefig("figures/data_efficiency.png", dpi=150, bbox_inches="tight")
 
 
-# ---------------- extra test sets like toms recons (results/<folder>_group...csv) ----------------
+# extra test sets like the unrolled reconstructions (results/<folder>_group...csv)
 extra = read_runs("results/*_group*.csv", r"results/(?!rot_)(.+_group.+)_fold\d+_seed(\d+)\.csv")
 if len(extra) > 0:
     print("\nEXTRA TEST SETS (mean dice over every case found)")
     for s in sorted(extra):
         if s.startswith("recon_R10"):
-            continue   # toms first files, rate was mislabeled, replaced by the 5x / 10x / 20x set
+            continue   # an early set of reconstruction files with a mislabeled rate, replaced by the 5x / 10x / 20x set
         v = list(per_case(extra, s, 0, False).values())
         print(f"{s:30s} cases {len(v):2d}  dice {np.mean(v):.3f} ± {np.std(v):.3f}")
 
 
-# ---------------- toms reconstructions, 5x / 10x / 20x vs fully sampled ----------------
-# compares each model on the recons with the same model (seed 0) on the same cases fully sampled
+# unrolled reconstructions, 5x,  10x,  20x vs fully sampled to compare reductions
+# compares each model on the recons with the same model with seed 0 on the same cases fully sampled
 rates = ["5x", "10x", "20x"]
 models = ["C", "D_norm", "H", "F", "F_relax1"]
 found_any = False
@@ -254,7 +254,7 @@ for s in models:
             found_any = True
 
 if found_any:
-    print("\nRECONSTRUCTION TEST, dice on toms recons (seed 0 models, same cases fully sampled for comparison)")
+    print("\nRECONSTRUCTION TEST, dice on the unrolled reconstructions (seed 0 models, same cases fully sampled for comparison)")
     print("           full     5x (change, worse)       10x (change, worse)      20x (change, worse)")
     plt.figure(figsize=(5, 4))
     for s in models:
@@ -302,7 +302,8 @@ if found_any:
     plt.grid(alpha=0.3)
     plt.savefig("figures/recon_dice.png", dpi=150, bbox_inches="tight")
 
-    # how close each recon is to the fully sampled data, from convert_recon.py (only if the data folder is here)
+    # reconstruction quality vs the fully sampled data, from the checks.csv files made by convert_recon.py.
+    # these are in the data folder, which isnt in the repo, so this part only prints when the data is there. instuctions are in the readme. 
     for r in rates:
         path = "data/recon_" + r + "/checks.csv"
         if not glob.glob(path):
@@ -327,7 +328,7 @@ if found_any:
         print(line)
 
 
-# how much symmetry the relaxed steerable runs chose to break (results/relax_<run>.txt)
+# how much symmetry the relaxed steerable runs chose to break (results/relax_<run>.txt) for the relaxed rins. 
 relax_files = sorted(glob.glob("results/relax_*.txt"))
 if len(relax_files) > 0:
     print("\nRELAXED STEERABLE, symmetry breaking size (extras / symmetric part) per fold")
