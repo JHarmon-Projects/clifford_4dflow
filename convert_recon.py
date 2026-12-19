@@ -4,20 +4,18 @@ import glob
 import numpy as np
 import h5py
 
-# turns toms unrolled recons into the same npz format as data/processed, at the same peak systole frame,
+# turns the unrolled reconstructions into the same npz format as data/processed, at the same peak systole frame,
 # so our trained models can segment them
-# run from the project folder:   python convert_recon.py <folder with P0xx_recon.npy> <output name>
-#   like:  python convert_recon.py recon_5x_raw/reconstructions_5x recon_5x     ->  data/recon_5x/
 # the unrolled reconstruction outputs are float32 [4, 14 frames, SPE, PE, FE], channel 0 magnitude and channels 1-3 velocity in cm/s.
 # the velocity is already on the image axes with the first one flipped, so our velocity = (-ch1, ch2, ch3).
 # found by checking each channel against our fully sampled velocity inside the aorta (corr about -0.99, +0.99, +0.99)
 
-TOM = sys.argv[1]
+REC_DIR = sys.argv[1]
 OUT = "data/" + sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
 
-# our case name -> toms name, for the ones that dont match by the number at the end.
-# toms P001-P010 are our GE cases, his P011 (which he didnt reconstruct) is our philips case
+# our case name -> the reconstruction file name, for the ones that dont match by the number at the end.
+# the reconstruction P001-P010 are our GE cases, and P011 (not reconstructed) is our philips case
 name_map = {"Philips_P005": "P011"}
 
 
@@ -25,11 +23,11 @@ rows = []
 for f in sorted(glob.glob("data/processed/*.npz")):
     case = os.path.basename(f)[:-4]
     if case in name_map:
-        tom = name_map[case]
+        rec_name = name_map[case]
     else:
-        tom = case.split("_")[-1]      # GE_P003 -> P003
+        rec_name = case.split("_")[-1]      # GE_P003 -> P003
 
-    path = f"{TOM}/{tom}_recon.npy"
+    path = f"{REC_DIR}/{rec_name}_recon.npy"
     if not os.path.exists(path):
         print(f"{case}: no {path}, skipped")
         continue
@@ -38,7 +36,7 @@ for f in sorted(glob.glob("data/processed/*.npz")):
     t = int(d["frame"])
     rec = np.load(path, mmap_mode="r")
     if t >= rec.shape[1]:
-        print(f"{case}: peak frame {t} is past toms {rec.shape[1]} frames, skipped")
+        print(f"{case}: peak frame {t} is past the {rec.shape[1]} reconstructed frames, skipped")
         continue
 
     img = np.array(rec[:, t])    # (4, SPE, PE, FE) at our peak frame
@@ -58,7 +56,7 @@ for f in sorted(glob.glob("data/processed/*.npz")):
 
     mag = mag / np.percentile(mag, 99)
 
-    # toms ffts shift a little differently, which can move odd sized axes by one voxel.
+    # the reconstruction ffts shift a little differently, which can move odd sized axes by one voxel.
     # try the small shifts and keep whichever lines up best with our fully sampled magnitude
     best_r = None
     best_s0 = 0
@@ -83,12 +81,12 @@ for f in sorted(glob.glob("data/processed/*.npz")):
 
     np.savez_compressed(f"{OUT}/{case}.npz", mag=mag.astype(np.float32), vel=vel, mask=d["mask"],
                         frame=t, venc=d["venc"])
-    print(f"{case} (tom {tom}): frame {t}, shift ({best_s0},{best_s1}), magnitude corr {best_r:.3f}, "
+    print(f"{case} (recon {rec_name}): frame {t}, shift ({best_s0},{best_s1}), magnitude corr {best_r:.3f}, "
           f"velocity error in aorta {vel_err:.1f} cm/s, velocity corr in aorta {vcorr[0]:.2f} {vcorr[1]:.2f} {vcorr[2]:.2f}")
-    rows.append(f"{case},{tom},{t},{best_s0},{best_s1},{best_r:.4f},{vel_err:.2f},{vcorr[0]:.3f},{vcorr[1]:.3f},{vcorr[2]:.3f}")
+    rows.append(f"{case},{rec_name},{t},{best_s0},{best_s1},{best_r:.4f},{vel_err:.2f},{vcorr[0]:.3f},{vcorr[1]:.3f},{vcorr[2]:.3f}")
 
 f = open(f"{OUT}/checks.csv", "w")
-f.write("case,tom_name,frame,shift0,shift1,mag_corr,vel_err_cm_s,vcorr0,vcorr1,vcorr2\n")
+f.write("case,recon_name,frame,shift0,shift1,mag_corr,vel_err_cm_s,vcorr0,vcorr1,vcorr2\n")
 f.write("\n".join(rows) + "\n")
 f.close()
 print(f"saved {len(rows)} cases to {OUT}")
