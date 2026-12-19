@@ -31,6 +31,8 @@ import matplotlib.pyplot as plt
 #   --ntrain N     only use N of the training patients
 #   --lam X        add the symmetry penalty with weight X
 #   --norm         put the equivariant norm in the clifford nets
+#   --relax X      relaxed steerable kernels (groups F, G): small learned direction dependent extras that break
+#                  the symmetry, starting at 0, with penalty weight X on their size
 #   --eval_only    dont train, just load the saved model (use with --test_dir)
 #   --test_dir     folder of extra cases to test on, like toms recons
 
@@ -50,6 +52,7 @@ parser.add_argument("--noaug", action="store_true")
 parser.add_argument("--ntrain", type=int, default=0)      # 0 means use all the training patients
 parser.add_argument("--lam", type=float, default=0)
 parser.add_argument("--norm", action="store_true")
+parser.add_argument("--relax", type=float, default=0)
 parser.add_argument("--angles", default="0,15,30,45,60,75,90")
 parser.add_argument("--eval_only", action="store_true")
 parser.add_argument("--test_dir", default="")
@@ -79,6 +82,10 @@ if args.ntrain > 0:
     extra = extra + "_n" + str(args.ntrain)
 if args.lam > 0:
     extra = extra + f"_lam{args.lam:g}"
+if args.relax > 0:
+    extra = extra + f"_relax{args.relax:g}"
+if args.width > 0:
+    extra = extra + "_w" + str(args.width)
 tag = f"group{args.group}{extra}_fold{args.fold}_seed{args.seed}"
 
 # if this run already finished, dont do it again
@@ -472,13 +479,25 @@ class SteerableCliffordConv3d(nn.Module):
         n_shells = len(shells)
         self.a = nn.Parameter(torch.randn(cout, cin, n_shells) / np.sqrt(k ** 3))
         self.b = nn.Parameter(torch.randn(cout, cin, n_shells) / np.sqrt(k ** 3))
+
+        # relaxed version: one extra a and b for every one of the k^3 offsets, so the kernel can depend on direction
+        # and not just distance. they start at 0 so training starts from the exactly symmetric kernel
+        self.relax = args.relax > 0
+        if self.relax:
+            self.da = nn.Parameter(torch.zeros(cout, cin, len(g)))
+            self.db = nn.Parameter(torch.zeros(cout, cin, len(g)))
         self.w = nn.Parameter(torch.randn(cout, cin, int(paths.sum())) / np.sqrt(cin * 4))
         self.bias = nn.Parameter(torch.zeros(cout))   # bias only on the scalar part
 
     def forward(self, x):
         # step 1: the kernel multivector at every offset, a(r) in the scalar part + b(r) times the offset vector
-        kern = self.b[:, :, self.shell_id, None] * self.vec[None, None]   # shape (out, in, offsets, 8)
-        kern[..., 0] = kern[..., 0] + self.a[:, :, self.shell_id]
+        a = self.a[:, :, self.shell_id]
+        b = self.b[:, :, self.shell_id]
+        if self.relax:
+            a = a + self.da    # these break the symmetry
+            b = b + self.db
+        kern = b[:, :, :, None] * self.vec[None, None]   # shape (out, in, offsets, 8)
+        kern[..., 0] = kern[..., 0] + a
 
         # step 2: spread the learned grade path weights out to every blade combo
         wg = torch.zeros(self.cout, self.cin, 4, 4, 4, device=x.device)
@@ -675,6 +694,14 @@ if not args.eval_only:
                 penalty = ((p_turned_input - p_turned_output) ** 2).mean()
                 loss = loss + args.lam * penalty
 
+            if args.relax > 0:
+                # keep the symmetry breaking extras small unless they really help
+                relax_size = 0
+                for m in model.modules():
+                    if isinstance(m, SteerableCliffordConv3d):
+                        relax_size = relax_size + (m.da ** 2).mean() + (m.db ** 2).mean()
+                loss = loss + args.relax * relax_size
+
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -712,6 +739,20 @@ if not args.eval_only:
 # ---------------- test with the best checkpoint ----------------
 model.load_state_dict(torch.load(f"checkpoints/{tag}.pt", map_location=dev))
 model.eval()
+
+if args.relax > 0:
+    # how much symmetry the network chose to break: size of the extras vs size of the symmetric part
+    extra_sq = 0
+    sym_sq = 0
+    for m in model.modules():
+        if isinstance(m, SteerableCliffordConv3d):
+            extra_sq = extra_sq + (m.da ** 2).sum().item() + (m.db ** 2).sum().item()
+            sym_sq = sym_sq + (m.a[:, :, m.shell_id] ** 2).sum().item() + (m.b[:, :, m.shell_id] ** 2).sum().item()
+    ratio = np.sqrt(extra_sq / sym_sq)
+    note(f"symmetry breaking size (extras / symmetric part) = {ratio:.3f}")
+    f = open(f"results/relax_{tag}.txt", "w")
+    f.write(f"{ratio:.4f}\n")
+    f.close()
 
 if not args.eval_only:
     test = []
