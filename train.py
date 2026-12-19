@@ -25,7 +25,7 @@ import matplotlib.pyplot as plt
 #   F = steerable clifford U-Net, magnitude + velocity
 #   G = steerable clifford U-Net, magnitude only
 #
-# extra options: (ended up having enough time for every one)
+# extra options added in:
 #   noaug        no random flips or turns during training
 #   ntrain N     only use N of the training patients
 #   lam X        add the symmetry penalty with weight X
@@ -35,7 +35,7 @@ import matplotlib.pyplot as plt
 #   eval_only    dont train, just load the saved model (use with --test_dir)
 #   test_dir     folder of extra cases to test on, like the unrolled reconstructions
 #   width N      channels in the first layer (0 = the normal width for that group) #   --width N      channels in the first layer (0 = the normal width for that group)
-#                Width N stalled the first time and finished normally when we restarted it. We did not find the cause. If logs/progress.txt shows no new line for about 10 minutes, stop the run and start it again. Runs that already finished are skipped, so nothing is redone. Sorry about that 
+#                Width N stalled the first time and finished normally when we restarted it, so if the issue comes up again, we might need to dig deeper on the fix. No idea why it stalled the first time 
 parser = argparse.ArgumentParser()
 parser.add_argument("--group", default="A")
 parser.add_argument("--epochs", type=int, default=100)
