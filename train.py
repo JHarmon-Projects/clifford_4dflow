@@ -13,7 +13,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # trains one group on one fold, tests it, then tests it again on rotated volumes
-# run from the project folder like this:  python train.py --group A --fold 0
 #
 # the groups:
 #   A = magnitude only, plain U-Net
@@ -26,16 +25,17 @@ import matplotlib.pyplot as plt
 #   F = steerable clifford U-Net, magnitude + velocity
 #   G = steerable clifford U-Net, magnitude only
 #
-# extra options:
-#   --noaug        no random flips or turns during training
-#   --ntrain N     only use N of the training patients
-#   --lam X        add the symmetry penalty with weight X
-#   --norm         put the equivariant norm in the clifford nets
-#   --relax X      relaxed steerable kernels (groups F, G): small learned direction dependent extras that break
+# extra options: (ended up having enough time for every one)
+#   noaug        no random flips or turns during training
+#   ntrain N     only use N of the training patients
+#   lam X        add the symmetry penalty with weight X
+#   norm         put the equivariant norm in the clifford nets
+#   relax X      relaxed steerable kernels (groups F, G): small learned direction dependent extras that break
 #                  the symmetry, starting at 0, with penalty weight X on their size
-#   --eval_only    dont train, just load the saved model (use with --test_dir)
-#   --test_dir     folder of extra cases to test on, like toms recons
-
+#   eval_only    dont train, just load the saved model (use with --test_dir)
+#   test_dir     folder of extra cases to test on, like the unrolled reconstructions
+#   width N      channels in the first layer (0 = the normal width for that group) #   --width N      channels in the first layer (0 = the normal width for that group)
+#                Width N stalled the first time and finished normally when we restarted it. We did not find the cause. If logs/progress.txt shows no new line for about 10 minutes, stop the run and start it again. Runs that already finished are skipped, so nothing is redone. Sorry about that 
 parser = argparse.ArgumentParser()
 parser.add_argument("--group", default="A")
 parser.add_argument("--epochs", type=int, default=100)
@@ -72,7 +72,7 @@ else:
 
 P = args.patch
 
-# name for this run. it has every setting in it so different runs never overwrite each other
+# name for this run and it has every setting in it so different runs never overwrite each other
 extra = ""
 if args.noaug:
     extra = extra + "_noaug"
@@ -88,14 +88,14 @@ if args.width > 0:
     extra = extra + "_w" + str(args.width)
 tag = f"group{args.group}{extra}_fold{args.fold}_seed{args.seed}"
 
-# if this run already finished, dont do it again
+# a results file is only written when a run finishes, so if this run's file already exists, it exits instead of training it again, so we can restart the job list without redoing finished runs
 if os.path.exists(f"results/{tag}.csv") and not args.eval_only:
     print(tag, "already done, skipping")
     raise SystemExit
 
 
 def note(msg):
-    # prints a line with the time and also adds it to logs/progress.txt so i can check on runs
+    # prints a line with the time and also adds it to logs/progress.txt so runs can be checked on
     line = f"[{datetime.now():%H:%M:%S}] {tag}: {msg}"
     print(line, flush=True)
     f = open("logs/progress.txt", "a")
@@ -243,7 +243,7 @@ def turn_any(mag, mask, vel, angle):
     v1 = spin(vel[1], angle)
     v2 = spin(vel[2], angle)
 
-    # turn the arrows by the same angle (at 90 deg this matches rot90 above, checked)
+    # turn the arrows by the same angle (at 90 deg this matches rot90 above)
     c = np.cos(np.deg2rad(angle))
     s = np.sin(np.deg2rad(angle))
     new_v1 = c * v1 - s * v2
@@ -798,7 +798,7 @@ if not args.eval_only:
     note(f"finished, mean test dice {np.nanmean(test_dices):.3f}, total {(time.time() - t0) / 60:.1f} min")
 
 
-# ---------------- extra test set (like toms unrolled recons) ----------------
+# ---------------- extra test set (like the unrolled reconstructions) ----------------
 # only this folds test patients, so the model never trained on them.
 # the files need the same keys as data/processed (mag, vel, mask, venc) at the same frame
 if args.test_dir != "":
