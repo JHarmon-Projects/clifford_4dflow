@@ -129,7 +129,7 @@ Prints the main table (Dice and HD95 for all cases and for the GE cases only, pl
 paired Wilcoxon tests between groups, the rotation test, the data efficiency results, the
 reconstruction test and the relaxed steerable symmetry breaking size, and saves
 figures/rotation_test.png, figures/data_efficiency.png and figures/recon_dice.png.
-Our own output is in results/summary.txt.
+Our own output is in results.
 
 
 Step 5. Segment the unrolled reconstructions
@@ -172,6 +172,3 @@ Files
    logs/               training loss and validation Dice for every epoch of every run
    figures/            our summary figures and one prediction figure per run
    unrolled_reconstruction/   the reconstruction network (see its README.md)
-   results.zip         our per case results (csv) and rotation results, summary in results/summary.txt
-   logs.zip            training loss and validation Dice for every epoch of every run
-   figures.zip         our summary figures and one prediction figure per run
