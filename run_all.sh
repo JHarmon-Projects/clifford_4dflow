@@ -1,17 +1,12 @@
 #!/bin/bash
 # runs every line of a jobs file one after another, then makes the summary tables and figures.
-#   bash run_all.sh              (uses jobs.txt)
-#   bash run_all.sh myjobs.txt
 # each line is a set of train.py options. lines without --fold run all 4 folds.
-# to keep it running after you close the terminal:
-#   mkdir -p logs
-#   nohup bash run_all.sh > logs/run_all.txt 2>&1 &
 
 jobfile=${1:-jobs.txt}
 mkdir -p logs results checkpoints figures
 
 while read -r line; do
-  # skip blank lines and comments
+  # jobs.txt has blank lines and # comments between sections, which would break the loop if handed to train.py, so we skip them here
   if [ -z "$line" ]; then continue; fi
   if [ "${line:0:1}" = "#" ]; then continue; fi
 
