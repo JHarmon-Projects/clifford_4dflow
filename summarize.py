@@ -59,10 +59,10 @@ def per_case(runs, setting, col, ge_only=True):
     return out
 
 
-# teh main table
+# the main table
 res = read_runs("results/group*.csv", r"results/group(.+)_fold\d+_seed(\d+)\.csv")
 
-# parameter count and training minutes, from the first line of each results file to later be used for computational efficacy
+# parameter count and training minutes, from the first line of each results file, used for the compute comparison
 info = {}
 for path in glob.glob("results/group*.csv"):
     m = re.match(r"results/group(.+)_fold\d+_seed\d+\.csv", path)
@@ -303,7 +303,7 @@ if found_any:
     plt.savefig("figures/recon_dice.png", dpi=150, bbox_inches="tight")
 
     # reconstruction quality vs the fully sampled data, from the checks.csv files made by convert_recon.py.
-    # these are in the data folder, which isnt in the repo, so this part only prints when the data is there. instuctions are in the readme. 
+    # these are in the data folder, which isnt in the repo, so this part only prints when the data is there.
     for r in rates:
         path = "data/recon_" + r + "/checks.csv"
         if not glob.glob(path):
@@ -328,7 +328,7 @@ if found_any:
         print(line)
 
 
-# how much symmetry the relaxed steerable runs chose to break (results/relax_<run>.txt) for the relaxed rins. 
+# how much symmetry the relaxed steerable runs chose to break (results/relax_<run>.txt)
 relax_files = sorted(glob.glob("results/relax_*.txt"))
 if len(relax_files) > 0:
     print("\nRELAXED STEERABLE, symmetry breaking size (extras / symmetric part) per fold")
