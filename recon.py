@@ -8,7 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # k-space -> coil combined images -> magnitude + velocity at peak systole -> data/processed/<case>.npz
-# peak systole is picked WITHOUT the mask (the mask-based way used before leaked the label into the input)
+# peak systole is picked Without the mask (the mask-based way used before leaked the label into the input)
 # the old mask-based frame is still saved, only so we can say how often the two agree
 
 RAW = "data/raw"
